@@ -17,3 +17,7 @@ venv/
 
 # IDE
 .vscode/
+
+# Build and distribution
+build/
+dist/
