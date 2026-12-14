@@ -34,3 +34,6 @@ watchfiles==1.3.0
 websockets==17.4
 psycopg2-binary
 uvicorn
+google-genai
+python-dotenv
+pydantic
