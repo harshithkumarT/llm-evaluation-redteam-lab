@@ -33,47 +33,48 @@ class GeminiProvider(BaseLLMProvider):
         )
 
 
-    def generate(self, prompt: str) ->LLMResponse:
-        start_time = time.perf_counter()
+    
+def generate(self, prompt: str) -> LLMResponse:
+    start_time = time.perf_counter()
 
-        try:
-            response = self.client.models.generate_content(
-                model= "gemini-3.5-flash-lite",
-                contents = prompt
-            )
-
-        except TimeoutException as error:
-            raise ProviderTimeoutError(
-                "Gemini request timed out. please tyr again"
-
-            ) from error 
-
-        except ConnectError as error:
-            raise ProviderConnectionError(
-               "Unable to connect to Gemini. Check your internet connection"
-             )from error
-        
-        except ClientError as error:
-            if error.code in(401, 403):
-                raise ProviderAuthenticationError(
-                    "Gemini Authentication failed. Check your API key and permissions."
-                ) from error
-
-            elif error.code == 429:
-                raise ProviderRateLimitError(
-                "Gemini rate limit exceeded. Please try again later."
-            )from error
-
-        else: raise
-
-        
-        latency = (time.perf_counter() - start_time)*1000
-
-        usage = response.usage_metadata
-        return LLMResponse(
-            text= response.text or "",
-            model = "gemini-3.5-flash-lite",
-            latency_ms= latency,
-            input_tokens = usage.prompt_token_count if usage else None,
-            output_tokens = usage.candidates_token_count if usage else None
+    try:
+        response = self.client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=prompt
         )
+
+    except TimeoutException as error:
+        raise ProviderTimeoutError(
+            "Gemini request timed out. Please try again."
+        ) from error
+
+    except ConnectError as error:
+        raise ProviderConnectionError(
+            "Unable to connect to Gemini. Check your internet connection."
+        ) from error
+
+    except ClientError as error:
+        if error.code in (401, 403):
+            raise ProviderAuthenticationError(
+                "Gemini authentication failed. Check your API key and permissions."
+            ) from error
+
+        elif error.code == 429:
+            raise ProviderRateLimitError(
+                "Gemini rate limit exceeded. Please try again later."
+            ) from error
+
+        else:
+            raise
+
+    latency = (time.perf_counter() - start_time) * 1000
+
+    usage = response.usage_metadata
+
+    return LLMResponse(
+        text=response.text or "",
+        model="gemini-3.5-flash-lite",
+        latency_ms=latency,
+        input_tokens=usage.prompt_token_count if usage else None,
+        output_tokens=usage.candidates_token_count if usage else None
+    )
