@@ -9,6 +9,7 @@ from app.db.database import Base
 
 if TYPE_CHECKING:
     from app.models.dataset import Dataset
+    from app.models.evaluation_case_result import EvaluationCaseResult
 
 
 class TestCase(Base):
@@ -48,4 +49,7 @@ class TestCase(Base):
 
     dataset: Mapped["Dataset"] = relationship(
         back_populates="test_cases"
+    )
+    evaluation_results: Mapped[list["EvaluationCaseResult"]] = relationship(
+        back_populates="test_case",
     )
