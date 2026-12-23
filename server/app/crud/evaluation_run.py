@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, desc
 from sqlalchemy.orm import Session
 
 from app.models.evaluation_run import EvaluationRun
@@ -68,5 +68,39 @@ def update_evaluation_run_counts(
 
 
 
+def list_evaluation_runs(
+    db: Session,
+    skip: int = 0,
+    limit: int = 20,
+) -> list[EvaluationRun]:
+
+    statement = (
+        select(EvaluationRun)
+        .order_by(
+            EvaluationRun.created_at.desc(),
+            EvaluationRun.id.desc()
+        )
+        .offset(skip)
+        .limit(limit)
+    )
+
+    return list(db.scalars(statement).all())
 
 
+def list_evaluation_runs(
+    db: Session,
+    skip: int = 0,
+    limit: int = 20,
+) -> list[EvaluationRun]:
+
+    statement = (
+        select(EvaluationRun)
+        .order_by(
+            desc(EvaluationRun.created_at),
+            desc(EvaluationRun.id)
+        )
+        .offset(skip)
+        .limit(limit)
+    )
+
+    return list(db.scalars(statement).all())
