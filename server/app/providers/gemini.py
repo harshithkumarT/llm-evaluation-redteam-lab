@@ -1,80 +1,99 @@
+
+import os
+import time
+
+from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from google.genai.errors import ClientError
 
-from dotenv import load_dotenv
+from httpx2 import TimeoutException, ConnectError
+
 from app.providers.base import BaseLLMProvider
 from app.schemas.llm import LLMResponse
 from app.providers.exceptions import (
     ProviderAuthenticationError,
     ProviderTimeoutError,
     ProviderRateLimitError,
-    ProviderConnectionError
+    ProviderConnectionError,
 )
-from httpx2 import TimeoutException, ConnectError
-import os
-import time
 
 load_dotenv()
 
 
 class GeminiProvider(BaseLLMProvider):
+
     def __init__(self):
         api_key = os.getenv("GEMINI_API_KEY")
 
         if not api_key:
-            raise ValueError("Gemini_APi_KEY is missing!")
+            raise ValueError("GEMINI_API_KEY is missing!")
+
+        self.model = "gemini-3.5-flash-lite"
 
         self.client = genai.Client(
-            api_key = api_key,
-            http_options = types.HttpOptions(
-                timeout = 30000
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=30000
             )
         )
 
+    def generate(
+        self,
+        prompt: str,
+        system_instruction: str | None = None,
+    ) -> LLMResponse:
 
-    
-def generate(self, prompt: str) -> LLMResponse:
-    start_time = time.perf_counter()
+        start_time = time.perf_counter()
 
-    try:
-        response = self.client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt
-        )
+        try:
+            config = types.GenerateContentConfig(
+                system_instruction=system_instruction
+            )
 
-    except TimeoutException as error:
-        raise ProviderTimeoutError(
-            "Gemini request timed out. Please try again."
-        ) from error
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=prompt,
+                config=config,
+            )
 
-    except ConnectError as error:
-        raise ProviderConnectionError(
-            "Unable to connect to Gemini. Check your internet connection."
-        ) from error
+            latency_ms = (
+                time.perf_counter() - start_time
+            ) * 1000
 
-    except ClientError as error:
-        if error.code in (401, 403):
-            raise ProviderAuthenticationError(
-                "Gemini authentication failed. Check your API key and permissions."
-            ) from error
+            usage = response.usage_metadata
 
-        elif error.code == 429:
-            raise ProviderRateLimitError(
-                "Gemini rate limit exceeded. Please try again later."
-            ) from error
+            return LLMResponse(
+                text=response.text or "",
+                model=self.model,
+                latency_ms=latency_ms,
+                input_tokens=usage.prompt_token_count if usage else None,
+                output_tokens=usage.candidates_token_count if usage else None,
+            )
 
-        else:
-            raise
+        except ClientError as exc:
+            error_code = getattr(exc, "code", None)
 
-    latency = (time.perf_counter() - start_time) * 1000
+            if error_code == 401 or error_code == 403:
+                raise ProviderAuthenticationError(
+                    "Gemini authentication failed."
+                ) from exc
 
-    usage = response.usage_metadata
+            if error_code == 429:
+                raise ProviderRateLimitError(
+                    "Gemini API rate limit exceeded."
+                ) from exc
 
-    return LLMResponse(
-        text=response.text or "",
-        model="gemini-3.5-flash-lite",
-        latency_ms=latency,
-        input_tokens=usage.prompt_token_count if usage else None,
-        output_tokens=usage.candidates_token_count if usage else None
-    )
+            raise ProviderConnectionError(
+                "Gemini API request failed."
+            ) from exc
+
+        except TimeoutException as exc:
+            raise ProviderTimeoutError(
+                "Gemini API request timed out."
+            ) from exc
+
+        except ConnectError as exc:
+            raise ProviderConnectionError(
+                "Could not connect to Gemini API."
+            ) from exc
